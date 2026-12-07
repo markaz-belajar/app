@@ -91,12 +91,6 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--outer
 .sec-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;gap:7px;margin-bottom:14px;}
 .sec-title svg{width:13px;height:13px;flex-shrink:0;}
 
-/* ── STATS ROW ── */
-.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
-.stat-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--rl);padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);}
-.stat-num{font-family:'Baloo 2',sans-serif;font-size:28px;font-weight:800;line-height:1;color:var(--text);}
-.stat-lbl{font-size:10px;color:var(--text3);margin-top:4px;font-weight:500;}
-
 /* ── SEARCH ── */
 .search-wrap{margin-bottom:12px;position:relative;}
 .search-input{width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:50px;padding:9px 14px 9px 38px;color:var(--text);font-family:inherit;font-size:13px;outline:none;transition:border-color .15s;}
@@ -126,6 +120,13 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--outer
 .grp-hdr{display:flex;align-items:center;gap:8px;font-family:'Baloo 2',sans-serif;font-size:15px;font-weight:800;color:var(--text);margin:0 2px 10px;}
 .grp-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
 .grp-cnt{font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:700;color:var(--text3);background:var(--surface2);padding:2px 9px;border-radius:50px;}
+button.grp-hdr{width:calc(100% - 4px);background:none;border:none;padding:4px 0;cursor:pointer;text-align:left;}
+.grp-arrow{width:16px;height:16px;margin-left:auto;stroke:var(--text3);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;}
+.grp.open .grp-arrow{transform:rotate(180deg);}
+.grp:not(.open):not(.fixed){margin-bottom:8px;}
+.grp:not(.open):not(.fixed) .grp-hdr{margin-bottom:0;}
+.grp:not(.open):not(.fixed) .tile-grid{display:none;}
+.grp.off .tile{opacity:.65;}
 .tile-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
 .tile{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--rl);padding:10px 12px 12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.06);display:flex;flex-direction:column;gap:6px;align-content:flex-start;min-width:0;transition:transform .12s;}
 .tile:active{transform:scale(0.98);}
@@ -340,22 +341,6 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--outer
 
 <!-- ── MAIN CONTENT ── -->
 <div class="wrap">
-  <!-- Stats -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-num" id="st-selesai" style="color:var(--success);">0</div>
-      <div class="stat-lbl">Selesai</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num" id="st-proses" style="color:var(--warning);">0</div>
-      <div class="stat-lbl">Proses</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-num" id="st-lanjut" style="color:var(--danger);">0</div>
-      <div class="stat-lbl">Perlu lanjut</div>
-    </div>
-  </div>
-
   <!-- Search + Filter -->
   <div class="tools-row">
     <div class="search-wrap">
@@ -583,7 +568,7 @@ function renderFilterSheet() {
   document.getElementById('filterBody').innerHTML = FILTERS.map(g => `
     <div class="f-sec">${g.sec}</div>
     ${g.items.map(([k,l]) => {
-      const n = allSiswa.filter(s => matchFilter(s, k)).length;
+      const n = allSiswa.filter(s => !isOff(s) && matchFilter(s, k)).length;
       const sel = k === currentFilter ? ' sel' : '';
       return `<div class="f-opt${sel}" onclick="setFilter('${k}')">
         <span class="f-chk"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
@@ -602,8 +587,16 @@ const LEVELS = {
   now:  { label:'Hari ini',   color:'#16A34A', cls:'lvl-pre'  },
   pre:  { label:'Preschool',  color:'#F59F00', cls:'lvl-pre'  },
   elem: { label:'Elementary', color:'#1B6CA8', cls:'lvl-elem' },
-  lain: { label:'Lainnya',    color:'#8FA4B4', cls:'lvl-lain' }
+  lain: { label:'Lainnya',    color:'#8FA4B4', cls:'lvl-lain' },
+  off:  { label:'Nonaktif',   color:'#8FA4B4', cls:'lvl-lain' }
 };
+// Default tertutup. "Hari ini" tidak ada di sini karena selalu terlihat.
+const openGroups = { pre:false, elem:false, lain:false, off:false };
+function toggleGroup(key, btn) {
+  const open = btn.parentElement.classList.toggle('open');
+  openGroups[key] = open;
+  btn.setAttribute('aria-expanded', open);
+}
 function metaOf(s) {
   const parts = String(s.program || s.kelas || '').split(/\s*[-–]\s*/).filter(Boolean);
   if (parts.length > 1) parts.shift();          // buang awalan level (Preschool/Elementary)
@@ -648,9 +641,10 @@ function renderList() {
 
   // Anak yang punya kelas HARI INI (dari aplikasi Jadwal) naik ke grup paling atas:
   // sedang berlangsung → baru selesai (guru biasanya mengisi setelah kelas) → belum mulai
-  const groups = { now:[], pre:[], elem:[], lain:[] };
+  const groups = { now:[], pre:[], elem:[], lain:[], off:[] };
   const infoOf = {};
   data.forEach(s => {
+    if (isOff(s)) { groups.off.push(s); return; }
     const ti = todayInfo(s);
     if (ti) { infoOf[s.id] = ti; groups.now.push(s); }
     else groups[levelOfSiswa(s)].push(s);
@@ -677,11 +671,16 @@ function renderList() {
       </div>`;
   }
 
-  wrap.innerHTML = ['now','pre','elem','lain'].filter(k => groups[k].length).map(k => {
+  // Saat mencari / memfilter, semua grup dibuka supaya hasilnya langsung kelihatan
+  const searching = q || currentFilter !== 'semua';
+  wrap.innerHTML = ['now','pre','elem','lain','off'].filter(k => groups[k].length).map(k => {
     const L = LEVELS[k];
     const tiles = groups[k].map(s => tileHtml(s, L)).join('');
-    return `<div class="grp">
-      <div class="grp-hdr"><span class="grp-dot" style="background:${L.color}"></span>${L.label}<span class="grp-cnt">${groups[k].length}</span></div>
+    const title = `<span class="grp-dot" style="background:${L.color}"></span>${L.label}<span class="grp-cnt">${groups[k].length}</span>`;
+    if (k === 'now') return `<div class="grp fixed"><div class="grp-hdr">${title}</div><div class="tile-grid">${tiles}</div></div>`;
+    const open = searching || openGroups[k];
+    return `<div class="grp${open ? ' open' : ''}${k === 'off' ? ' off' : ''}">
+      <button type="button" class="grp-hdr" aria-expanded="${!!open}" onclick="toggleGroup('${k}', this)">${title}<svg class="grp-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
       <div class="tile-grid">${tiles}</div>
     </div>`;
   }).join('');
@@ -693,6 +692,8 @@ function renderList() {
 const HARI_ID = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'];
 let jadwalData = null;      // { students, schedules, teachers, zones }
 let jadwalIdx = {};         // siswa.id (obs) → daftar baris jadwal anak itu
+let offIds = new Set();     // siswa.id (obs) yang berstatus Off di aplikasi Jadwal
+function isOff(s) { return offIds.has(s.id); }
 
 function jadwalJsonp(timeoutMs = 12000) {
   return new Promise(res => {
@@ -722,19 +723,25 @@ async function loadJadwal() {
 function normNama(n) { return String(n || '').toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function buildJadwalIdx() {
   jadwalIdx = {};
+  offIds = new Set();
   if (!jadwalData || !allSiswa.length) return;
   const T = jadwalData.teachers || [], Z = jadwalData.zones || [], JS = jadwalData.students || [], SC = jadwalData.schedules || [];
   const tok = allSiswa.map(x => ({ s:x, n:normNama(x.nama), t:normNama(x.nama).split(' ') }));
   const idMap = {};   // id siswa di aplikasi Jadwal → siswa obs
+  const activeIds = new Set(), inactiveIds = new Set();
   JS.forEach(js => {
-    if (js.active === false) return;
     const n = normNama(js.name), t = n.split(' ').filter(Boolean);
     if (!t.length) return;
     let c = tok.filter(x => x.n === n);
     if (!c.length) c = tok.filter(x => t.every(w => x.t.includes(w)) || x.t.every(w => t.includes(w)));
     if (c.length > 1) { const two = c.filter(x => x.t[0] === t[0] && x.t[1] === t[1]); if (two.length) c = two; }
-    if (c.length === 1 && (t.length >= 2 || c[0].t.length >= 1)) idMap[js.id] = c[0].s;
+    if (c.length === 1 && (t.length >= 2 || c[0].t.length >= 1)) {
+      if (js.active === false) inactiveIds.add(c[0].s.id);
+      else { idMap[js.id] = c[0].s; activeIds.add(c[0].s.id); }
+    }
   });
+  // Kalau satu anak tercatat dobel (satu Off, satu Aktif), dianggap Aktif
+  offIds = new Set([...inactiveIds].filter(id => !activeIds.has(id)));
   SC.forEach(sc => {
     const siswa = idMap[sc.studentId];
     if (!siswa) return;
@@ -764,20 +771,9 @@ function todayInfo(s) {
   return { state, rank, label, startMin: hhmm(r.start), endMin: hhmm(r.end) };
 }
 
-// ── Update stats (gabungan semua jenis screening) ──
+// ── Jumlah siswa aktif di header ──
 function updateStats() {
-  let selesai=0, proses=0, lanjut=0;
-  allSiswa.forEach(s => {
-    const a = getStatus(s), k = kbOf(s);
-    const done = a === 'selesai' || a === 'perlu_lanjut' || kbAnyDone(k);
-    const prog = a === 'menunggu' || a === 'ortu_selesai' || kbAnyDraft(k);
-    if (done) selesai++; else if (prog) proses++;
-    if (a === 'perlu_lanjut') lanjut++;
-  });
-  document.getElementById('st-selesai').textContent = selesai;
-  document.getElementById('st-proses').textContent = proses;
-  document.getElementById('st-lanjut').textContent = lanjut;
-  document.getElementById('hdrBadge').textContent = `${allSiswa.length} siswa`;
+  document.getElementById('hdrBadge').textContent = `${allSiswa.filter(s => !isOff(s)).length} siswa`;
 }
 
 // ── Open bottom sheet ──
@@ -1403,17 +1399,22 @@ async function init() {
     (rScreen.data || []).forEach(r => { if (r.genId) screeningMap[r.genId] = r; });
   }
 
-  setSyncStatus('ok', `${allSiswa.length} siswa · ${new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`);
+  if (!jadwalData) {
+    try { jadwalData = JSON.parse(localStorage.getItem('mb_jadwal_cache') || 'null'); } catch(e) {}
+  }
+  buildJadwalIdx();
+
+  setSyncStatus('ok', `Diperbarui ${new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}`);
   updateStats();
   renderList();
   loadAllKB();   // status Kekuatan Belajar per siswa, dimuat di latar belakang
-  loadJadwal().then(() => renderList());   // jadwal hari ini → anak yang sedang/baru selesai kelas naik ke atas
+  loadJadwal().then(() => { updateStats(); renderList(); });   // jadwal hari ini → anak yang sedang/baru selesai kelas naik ke atas
 }
 
 init();
 // Perbarui urutan tiap menit (status "sedang kelas" → "selesai") dan muat ulang jadwal tiap 10 menit
 setInterval(() => { if (jadwalData && document.visibilityState === 'visible') renderList(); }, 60000);
-setInterval(() => { if (allSiswa.length) loadJadwal().then(() => renderList()); }, 600000);
+setInterval(() => { if (allSiswa.length) loadJadwal().then(() => { updateStats(); renderList(); }); }, 600000);
 </script>
 </body>
 </html>
