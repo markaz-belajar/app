@@ -285,6 +285,11 @@ button.grp-hdr{width:calc(100% - 4px);background:none;border:none;padding:4px 0;
 .tile-time .ld{width:7px;height:7px;border-radius:50%;background:#22C55E;flex-shrink:0;animation:tlPulse 1.6s ease-in-out infinite;}
 @keyframes tlPulse{0%,100%{opacity:1;}50%{opacity:.35;}}
 .tile.today-tile{border-color:#86D3A0;}
+
+/* ── Tanda: kelas hari ini sudah selesai tapi observasi belum diisi ── */
+.tile.today-tile.unfilled{border:2.5px solid var(--danger);background:var(--danger-dim);}
+.unfilled-flag{margin:-10px -12px 2px;padding:6px 12px;background:#DC3545;color:#fff;font-size:11.5px;font-weight:700;text-align:center;border-radius:13px 13px 0 0;}
+.grp-warn{font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:700;color:#fff;background:#DC3545;padding:2px 9px;border-radius:50px;}
 </style>
 </head>
 <body>
@@ -479,9 +484,23 @@ function kbStageOf(rec, n) {
   const last = arr.length ? arr[arr.length - 1].tanggal : '';
   return { method: arr.length ? 'baru' : '', status: done >= KB_PER_TAHAP ? 'selesai' : (arr.length ? 'draft' : null), done, arr, last };
 }
+// Tanggal (YYYY-MM-DD, waktu setempat) dari data server
+function ymd(v) {
+  if (!v) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const d = new Date(v);
+  return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
 function setKB(g, rec) {
   const o = { loaded:true };
   for (let n = 1; n <= 4; n++) { const st = kbStageOf(rec, n); o['t' + n] = st.status; o['o' + n] = st.done; o['m' + n] = st.method; }
+  // semua tanggal yang observasinya sudah selesai diisi
+  o.dates = [];
+  for (let n = 1; n <= 4; n++) {
+    const lama = rec?.['tahap' + n];
+    if (lama && lama.status === 'selesai') o.dates.push(ymd(lama.timestamp));
+    ((rec?.baru && rec.baru[n]) || []).forEach(x => { if (x.status === 'selesai') o.dates.push(ymd(x.tanggal)); });
+  }
   kbMap[g] = o;
   try { sessionStorage.setItem('mb_kb_map', JSON.stringify(kbMap)); } catch(e) {}
 }
@@ -576,6 +595,22 @@ function renderFilterSheet() {
     }).join('')}`).join('');
 }
 
+// Kelas hari ini sudah selesai, tapi belum ada observasi bertanggal hari ini
+function belumDiisi(s, ti) {
+  const k = kbOf(s);
+  if (!ti || ti.state !== 'done' || !k.loaded || !k.dates) return false;
+  if ([1,2,3,4].every(n => k['t' + n] === 'selesai')) return false;   // 4 tahap sudah lengkap
+  return !k.dates.includes(ymd(new Date()));
+}
+// Setelah guru mengisi di tab lain lalu kembali ke sini, cek ulang supaya tandanya hilang
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  for (const s of allSiswa.filter(x => belumDiisi(x, todayInfo(x)))) {
+    const r = await apiGet(API_KB, { action:'getKBDetail', genId:genIdOf(s) });
+    if (r && r.ok) { setKB(genIdOf(s), r.data); scheduleRender(); }
+  }
+});
+
 // ── Render list: dikelompokkan Preschool / Elementary, tampil sebagai kotak 2 kolom ──
 function levelOfSiswa(s) {
   const p = String(s.program || s.kelas || '').toLowerCase();
@@ -651,7 +686,7 @@ function renderList() {
   });
   groups.now.sort((x, y) => {
     const a = infoOf[x.id], b = infoOf[y.id];
-    return (a.rank - b.rank) || (a.rank === 1 ? b.endMin - a.endMin : a.rank === 0 ? a.endMin - b.endMin : a.startMin - b.startMin) || x.nama.localeCompare(y.nama, 'id');
+    return (belumDiisi(y, b) - belumDiisi(x, a)) || (a.rank - b.rank) || (a.rank === 1 ? b.endMin - a.endMin : a.rank === 0 ? a.endMin - b.endMin : a.startMin - b.startMin) || x.nama.localeCompare(y.nama, 'id');
   });
 
   function tileHtml(s, L) {
@@ -659,7 +694,9 @@ function renderList() {
     const nm = splitName(s.nama), meta = metaOf(s), ti = infoOf[s.id];
     const lv = LEVELS[levelOfSiswa(s)];
     const chip = ti ? `<div class="tile-time ${ti.state}">${ti.state === 'live' ? '<span class="ld"></span>' : ''}${ti.label}</div>` : '';
-    return `<div class="tile${urgent}${ti ? ' today-tile' : ''}" onclick="openSheet('${s.id}')">
+    const belum = belumDiisi(s, ti);
+    return `<div class="tile${urgent}${ti ? ' today-tile' : ''}${belum ? ' unfilled' : ''}" onclick="openSheet('${s.id}')">
+        ${belum ? '<div class="unfilled-flag">⚠ Belum diisi hari ini</div>' : ''}
         <div class="tile-top"><span class="lvl-badge ${lv.cls}">${lv.label}</span><span class="tile-age">${s.usia || ''}</span></div>
         <div class="tile-main">
           <div class="student-avatar">${s.inisial || s.nama.charAt(0)}</div>
@@ -677,7 +714,11 @@ function renderList() {
     const L = LEVELS[k];
     const tiles = groups[k].map(s => tileHtml(s, L)).join('');
     const title = `<span class="grp-dot" style="background:${L.color}"></span>${L.label}<span class="grp-cnt">${groups[k].length}</span>`;
-    if (k === 'now') return `<div class="grp fixed"><div class="grp-hdr">${title}</div><div class="tile-grid">${tiles}</div></div>`;
+    if (k === 'now') {
+      const n = groups.now.filter(s => belumDiisi(s, infoOf[s.id])).length;
+      const warn = n ? `<span class="grp-warn">${n} belum diisi</span>` : '';
+      return `<div class="grp fixed"><div class="grp-hdr">${title}${warn}</div><div class="tile-grid">${tiles}</div></div>`;
+    }
     const open = searching || openGroups[k];
     return `<div class="grp${open ? ' open' : ''}${k === 'off' ? ' off' : ''}">
       <button type="button" class="grp-hdr" aria-expanded="${!!open}" onclick="toggleGroup('${k}', this)">${title}<svg class="grp-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
