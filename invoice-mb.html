@@ -708,10 +708,33 @@ textarea{resize:vertical;min-height:80px;}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         <div>
           <div class="reg-info">Tambahkan Biaya Pendaftaran</div>
-          <div class="reg-hint" id="regHint">Untuk siswa baru — Rp 150.000</div>
+          <div class="reg-hint" id="regHint">Untuk siswa baru — Rp 350.000</div>
         </div>
       </div>
       <div class="sw" id="regSw"></div>
+    </div>
+    <!-- Diskon Biaya Pendaftaran (pilih salah satu) -->
+    <div id="regDiscWrap" style="display:none;margin-top:8px;flex-direction:column;gap:8px;">
+      <div class="reg-row" id="regDiscRow_voucher" onclick="toggleRegDisc('voucher')">
+        <div class="reg-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <div>
+            <div class="reg-info">Voucher Pendaftaran</div>
+            <div class="reg-hint" id="regDiscHint_voucher"></div>
+          </div>
+        </div>
+        <div class="sw"></div>
+      </div>
+      <div class="reg-row" id="regDiscRow_awaltahun" onclick="toggleRegDisc('awaltahun')">
+        <div class="reg-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+          <div>
+            <div class="reg-info">Promo Pendaftaran Awal Tahun</div>
+            <div class="reg-hint" id="regDiscHint_awaltahun"></div>
+          </div>
+        </div>
+        <div class="sw"></div>
+      </div>
     </div>
     <!-- Ringkasan diskon aktif -->
     <div id="discountActiveHint" style="display:none;margin-top:8px;padding:8px 12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;display:none;align-items:center;justify-content:space-between;">
@@ -1115,7 +1138,13 @@ const POLL_INTERVAL_MS = 30 * 1000;
 let STUDENTS = [];
 let PROGS = {};
 let PRICES = {};
-const REG_FEE = 150000;
+const REG_FEE = 350000;
+// Diskon khusus Biaya Pendaftaran (pilih salah satu). Ubah nama/nominal/keterangan di sini.
+const REG_DISCS = {
+  voucher:   { name:'Voucher Pendaftaran',              amount:200000, hint:'Potongan Rp 200.000 — dari voucher yang dibagikan' },
+  awaltahun: { name:'Promo Pendaftaran Awal Tahun 2027', amount:160000, hint:'Potongan Rp 160.000 — promo awal tahun' }
+};
+let regDisc = ''; // '' | 'voucher' | 'awaltahun'
 const MO=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const DN=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
 
@@ -1599,6 +1628,7 @@ function setTTD(mode) {
 
 
 async function init(){
+  syncRegDiscUI();
   // Dark mode
   const saved=localStorage.getItem('mrkz_theme');
   if(saved==='dark')document.documentElement.setAttribute('data-theme','dark');
@@ -1635,8 +1665,8 @@ async function init(){
 
   // Kalender
   updateInvNum();
-  const today=new Date(),due30=new Date();due30.setDate(due30.getDate()+30);
-  setDate('inv',today);setDate('due',due30);
+  const today=new Date();
+  setDate('inv',today);autoSetDueDate();
 
   document.addEventListener('click', e=>{
     if(!e.target.closest('.date-wrap')){
@@ -1882,13 +1912,8 @@ function pickDate(id,ds){
   document.getElementById(c.valId).value=ds;
   const el=document.getElementById(c.txtId);el.textContent=fmtLong(new Date(ds+'T00:00:00'));el.classList.remove('placeholder');
   document.getElementById(c.popId).classList.remove('open');document.getElementById(c.btnId).classList.remove('open');
-  // Jika yang dipilih adalah tanggal invoice, otomatis set jatuh tempo +30 hari
-  if(id==='inv'){
-    const invDate=new Date(ds+'T00:00:00');
-    const dueDate=new Date(invDate);
-    dueDate.setDate(dueDate.getDate()+30);
-    setDate('due',dueDate);
-  }
+  // Jika yang dipilih adalah tanggal invoice, jatuh tempo mengikuti durasi program (panduan jatuh tempo)
+  if(id==='inv')autoSetDueDate();
   if(prevOpen)renderPrev();
 }
 
@@ -1898,7 +1923,7 @@ function pickDate(id,ds){
 function onStudent(){
   const id=parseInt(document.getElementById('studentSel').value);
   student=STUDENTS.find(s=>s.id===id)||null;
-  progs=[];renderStudentCard();renderProgList();if(prevOpen)renderPrev();
+  progs=[];autoSetDueDate();renderStudentCard();renderProgList();if(prevOpen)renderPrev();
 }
 
 function toggleManualStudent(){
@@ -1928,7 +1953,7 @@ function toggleManualStudent(){
     btn.style.color='var(--accent)';
     isManualStudent=false;
   }
-  progs=[];renderStudentCard();renderProgList();if(prevOpen)renderPrev();
+  progs=[];autoSetDueDate();renderStudentCard();renderProgList();if(prevOpen)renderPrev();
 }
 
 function updateManualStudent(){
@@ -1972,14 +1997,47 @@ function renderStudentCard(){
 ═══════════════════════════════════════════════════════ */
 function toggleReg(){
   regOn=!regOn;
+  if(!regOn)regDisc='';
   document.getElementById('regRow').classList.toggle('on',regOn);
-  document.getElementById('regHint').textContent=regOn?'Aktif — akan dimasukkan ke invoice':'Untuk siswa baru — Rp 150.000';
+  document.getElementById('regHint').textContent=regOn?'Aktif — akan dimasukkan ke invoice':'Untuk siswa baru — Rp 350.000';
+  syncRegDiscUI();
   if(prevOpen)renderPrev();
+}
+function toggleRegDisc(k){
+  if(!regOn)return;
+  regDisc=(regDisc===k)?'':k; // hanya satu diskon pendaftaran aktif
+  syncRegDiscUI();
+  if(prevOpen)renderPrev();
+}
+function syncRegDiscUI(){
+  const wrap=document.getElementById('regDiscWrap');
+  if(wrap)wrap.style.display=regOn?'flex':'none';
+  Object.keys(REG_DISCS).forEach(k=>{
+    const row=document.getElementById('regDiscRow_'+k);
+    const hint=document.getElementById('regDiscHint_'+k);
+    const on=regDisc===k;
+    if(row)row.classList.toggle('on',on);
+    if(hint)hint.textContent=on?'Aktif — '+REG_DISCS[k].hint:REG_DISCS[k].hint;
+  });
+}
+function getRegDiscAmount(){
+  return (regOn&&regDisc&&REG_DISCS[regDisc])?Math.min(REG_DISCS[regDisc].amount,REG_FEE):0;
 }
 
 /* ═══════════════════════════════════════════════════════
    PROGRAMS
 ═══════════════════════════════════════════════════════ */
+// Panduan jatuh tempo: 1 bulan → 7 hari, 3 bulan → 20 hari, 6 bulan → 37 hari (dihitung dari tanggal invoice)
+const DUE_DAYS_BY_DUR={1:7,3:20,6:37};
+function autoSetDueDate(){
+  const invVal=document.getElementById('invDateVal')?.value;
+  const base=invVal?new Date(invVal+'T00:00:00'):new Date();
+  let maxDur=1;
+  progs.forEach(p=>{const d=parseInt(p.dur)||1;if(d>maxDur)maxDur=d;});
+  const days=DUE_DAYS_BY_DUR[maxDur]||7;
+  const due=new Date(base);due.setDate(due.getDate()+days);
+  setDate('due',due);
+}
 function addProg(){
   const activeStudent = isManualStudent ? manualStudentData : student;
   if(!activeStudent||(!activeStudent.name)){showToast('Pilih atau isi data siswa terlebih dahulu.',false);return;}
@@ -1990,13 +2048,14 @@ function addProg(){
   const defaultType=(!isManualStudent&&student&&student.defaultType)?student.defaultType:'Reguler';
   const defaultDur=(!isManualStudent&&student&&student.defaultDur)?student.defaultDur:1;
   progs.push({id:pc,prog:defaultProg,type:defaultType,dur:defaultDur,manualPrice:null,useManualPrice:false});
+  autoSetDueDate();
   renderProgList();if(prevOpen)renderPrev();
 }
-function removeProg(id){progs=progs.filter(p=>p.id!==id);renderProgList();if(prevOpen)renderPrev();}
+function removeProg(id){progs=progs.filter(p=>p.id!==id);autoSetDueDate();renderProgList();if(prevOpen)renderPrev();}
 function updProg(id,f,v){
   const p=progs.find(p=>p.id===id);
   if(p){
-    if(f==='dur')p[f]=parseInt(v);
+    if(f==='dur'){p[f]=parseInt(v);autoSetDueDate();}
     else if(f==='manualPrice'){p.manualPrice=v===''?null:parseInt(v.replace(/\D/g,''))||0;p.useManualPrice=true;}
     else if(f==='useManualPrice'){p.useManualPrice=v;if(!v)p.manualPrice=null;}
     else p[f]=v;
@@ -3118,14 +3177,23 @@ function switchTabToDiscount(){
 
 function getDiscountInfo(subtotal){
   const sel=document.getElementById('discountSelect')?.value||'';
-  if(!sel)return{name:'',type:'',value:0,amount:0};
-  const name=(document.getElementById('discountName')?.value||'').trim();
-  const val=parseFloat(document.getElementById('discountValue')?.value||0)||0;
-  const type=_discountType;
-  let amount=0;
-  if(type==='persen')amount=Math.round(subtotal*Math.min(val,100)/100);
-  else amount=Math.min(val,subtotal);
-  return{name,type,value:val,amount};
+  let gen={name:'',type:'',value:0,amount:0};
+  if(sel){
+    const name=(document.getElementById('discountName')?.value||'').trim();
+    const val=parseFloat(document.getElementById('discountValue')?.value||0)||0;
+    const type=_discountType;
+    let amount=0;
+    if(type==='persen')amount=Math.round(subtotal*Math.min(val,100)/100);
+    else amount=Math.min(val,subtotal);
+    gen={name,type,value:val,amount};
+  }
+  // Gabungkan dengan diskon pendaftaran (voucher / awal tahun) bila aktif
+  const regAmt=getRegDiscAmount();
+  if(!regAmt)return gen;
+  const regName=REG_DISCS[regDisc].name;
+  if(!gen.amount)return{name:regName,type:'nominal',value:regAmt,amount:Math.min(regAmt,subtotal)};
+  const total=Math.min(gen.amount+regAmt,subtotal);
+  return{name:[gen.name,regName].filter(Boolean).join(' + '),type:'nominal',value:total,amount:total};
 }
 
 function onDiscountSelectChange(){
@@ -3305,15 +3373,16 @@ async function removeDiscountPreset(id){
    RESET FORM
 ═══════════════════════════════════════════════════════ */
 function resetForm(){
-  student=null;progs=[];regOn=false;prevOpen=false;
+  student=null;progs=[];regOn=false;regDisc='';prevOpen=false;
   document.getElementById('studentSel').value='';
   document.getElementById('notes').value='';
   document.getElementById('regRow').classList.remove('on');
-  document.getElementById('regHint').textContent='Untuk siswa baru — Rp 150.000';
+  document.getElementById('regHint').textContent='Untuk siswa baru — Rp 350.000';
+  syncRegDiscUI();
   if(invoices.length>0){const nums=invoices.map(i=>{const p=(i.invoice_number||'').split('/');return parseInt(p[p.length-1])||0;});invCnt=Math.max(...nums)+1;}
   else invCnt=1;
   updateInvNum();
-  setDate('inv',new Date());const d=new Date();d.setDate(d.getDate()+30);setDate('due',d);
+  setDate('inv',new Date());autoSetDueDate();
   // Reset mode siswa manual jika aktif
   const manualCard=document.getElementById('manualStudentCard');
   if(manualCard)manualCard.style.display='none';
@@ -3341,7 +3410,7 @@ function showToast(msg,success){
   setTimeout(()=>{t.style.animation='slideOut .3s ease';setTimeout(()=>t.remove(),300);},3500);
 }
 function rp(n){return 'Rp '+Number(n).toLocaleString('id-ID');}
-function isoDate(d){return d.toISOString().split('T')[0];}
+function isoDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');} // tanggal lokal (bukan UTC)
 function fmtLong(d){return d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});}
 function parseDate(s){
   if(!s||s==='—'||s==='')return null;
