@@ -123,14 +123,14 @@
     .today-info.f { opacity: 0; }
     /* HERO CARD */
     .hero-card {
+      --dx: 0px;
       background: linear-gradient(135deg, #2484CE 0%, #1457A8 100%);
       border-radius: 20px;
-      display: flex;
-      align-items: stretch;
-      overflow: visible;
       position: relative;
-      min-height: 160px;
+      overflow: visible;
+      min-height: 176px;
       box-shadow: 0 8px 28px rgba(18, 70, 140, 0.38);
+      touch-action: pan-y;
     }
     .hero-card::after {
       content: '';
@@ -142,97 +142,101 @@
       z-index: 1;
     }
 
+    /* ── CUACA (kiri) — hilang halus saat maskot digeser ── */
     .hero-text {
-      flex: 1;
-      padding: 22px 0 22px 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      position: relative;
+      position: absolute; inset: 0 auto 0 0;
+      padding: 22px;
+      display: flex; flex-direction: column; justify-content: flex-end;
       z-index: 2;
+      transition: opacity .4s ease, filter .4s ease, transform .5s ease;
     }
-    .hero-text h2 {
-      font-size: 34px;
-      font-weight: 400;
-      color: #fff;
-      line-height: 1.1;
-      letter-spacing: -0.3px;
-    }
-
-    .hero-text h2 {
-      font-size: 28px;
-      height: 66px;
-      overflow: hidden;
-      transition: opacity .3s;
-      cursor: pointer;
-    }
-    .hero-text h2.f { opacity: 0; }
-    .hero-text h2.notice {
-      font-size: 13px; font-weight: 500; line-height: 1.28; letter-spacing: 0;
-      display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
-    }
-    .hero-text h2.notice.b { color: #FFE9A8; }
-    .hero-text h2.notice.o { color: #FFC9C9; }
-    /* HERO STATUS — typewriter effect: huruf diketik/dihapus, icon TIDAK pernah fade/hilang */
-    .hero-status {
-      font-size: 12px;
-      font-weight: 400;
-      color: rgba(255,255,255,0.85);
-      margin-top: 8px;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      min-height: 16px;
-    }
-    .hero-status-icon {
-      width: 16px; height: 16px; flex-shrink: 0;
-      /* icon selalu tampil penuh — tidak ada transition opacity di sini */
+    .hero-card.is-open .hero-text {
+      opacity: 0; filter: blur(6px); transform: translateX(-12px); pointer-events: none;
     }
     .hero-weather {
-      margin-top: 14px; min-height: 44px;
-      display: flex; flex-direction: column; gap: 4px;
-      color: rgba(255,255,255,0.92);
-      font-size: 13px; font-weight: 400;
+      display: flex; flex-direction: column; gap: 6px;
+      color: rgba(255,255,255,0.94);
+      font-size: 14px; font-weight: 400;
     }
-    .hero-weather-row { display: flex; align-items: center; gap: 7px; line-height: 1.3; min-height: 20px; }
-    .hero-weather-row svg { transition: none; }
+    .hero-weather-row { display: flex; align-items: center; gap: 8px; min-height: 22px; line-height: 1.3; white-space: nowrap; }
+    .hero-weather-row svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .hero-weather-row svg.wx-rain { width: 20px; height: 20px; }
     .hero-weather b { font-weight: 700; }
-    .hero-weather-row span { white-space: nowrap; }
+    #wxPlace { display: inline-block; margin-right: -2px; }
+    /* muncul perlahan: transparan + blur -> jelas */
+    .wx-fade { opacity: 0; filter: blur(5px); transition: opacity 1s ease, filter 1s ease; }
+    .wx-fade.show { opacity: 1; filter: blur(0); }
+    .hero-status-cursor { display: inline-block; width: 2px; margin-left: 1px; color: rgba(255,255,255,0.9); animation: blink-cursor 0.9s step-start infinite; }
+    @keyframes blink-cursor { 50% { opacity: 0; } }
     @media (max-width: 480px) {
-      .hero-weather { font-size: 11px; gap: 3px; }
+      .hero-weather { font-size: 12.5px; }
       .hero-weather-row { gap: 6px; }
-      .hero-weather-row svg { width: 14px; height: 14px; }
-    }
-    .hero-weather .hero-status-cursor { color: rgba(255,255,255,0.9); }
-    .hero-weather-row svg { width: 16px; height: 16px; flex-shrink: 0; opacity: .9; }
-    .hero-status-cursor {
-      display: inline-block;
-      width: 2px;
-      margin-left: 1px;
-      animation: blink-cursor 0.9s step-start infinite;
-    }
-    @keyframes blink-cursor {
-      50% { opacity: 0; }
     }
 
-    .hero-mascot-wrap {
-      width: 160px;
-      flex-shrink: 0;
-      background: transparent;
-      position: relative;
-      z-index: 3;
-      overflow: visible;
+    /* ── MASKOT = tombol on/off (geser kiri / kanan) ── */
+    .hero-mascot {
+      position: absolute; right: -6px; bottom: 0;
+      width: 215px; padding: 0; border: 0; background: none;
+      cursor: pointer; z-index: 3;
+      transform-origin: bottom left;
+      transform: translateX(0) scale(1);
+      transition: transform .85s cubic-bezier(.65, 0, .2, 1);
     }
-    .hero-mascot-wrap img {
-      position: absolute;
-      bottom: 0;
-      right: 0;
-      width: 215px;
-      right: -6px;
-      display: block;
-      object-fit: contain;
+    .hero-mascot img {
+      display: block; width: 100%; height: auto;
+      pointer-events: none; user-select: none; -webkit-user-drag: none;
+    }
+    .hero-card.is-open .hero-mascot { transform: translateX(calc(var(--dx) * -1)) scale(.78); }
+    /* saat bergerak: buram dulu, lalu fokus lagi di posisi akhir */
+    .hero-mascot.moving img { animation: mascotBlur .85s ease; }
+    @keyframes mascotBlur {
+      0%   { filter: blur(0); }
+      35%  { filter: blur(6px); }
+      100% { filter: blur(0); }
+    }
+    .hero-mascot:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 24px; }
+
+    /* ── PANEL JADWAL (kanan) — muncul setelah maskot bergeser ── */
+    .hero-info {
+      position: absolute; top: 0; bottom: 0; right: 14px; left: 184px;
+      z-index: 2;
+      display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+      gap: 14px; padding: 18px 0;
+      opacity: 0; filter: blur(6px); transform: translateX(14px);
+      visibility: hidden; pointer-events: none;
+      transition: opacity .3s ease, filter .3s ease, transform .3s ease, visibility 0s .3s;
+    }
+    .hero-info.has-inv { justify-content: space-between; }
+    .hero-card.is-open .hero-info {
+      opacity: 1; filter: none; transform: none;
+      visibility: visible; pointer-events: auto;
+      transition: opacity .5s ease .35s, filter .5s ease .35s, transform .5s ease .35s, visibility 0s 0s;
+    }
+    .hero-group { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 100%; }
+    .hero-group.cycle { cursor: pointer; }
+    .chip {
+      display: inline-block; max-width: 100%;
+      font-size: 12px; font-weight: 500; line-height: 1.25; text-align: center;
+      color: #fff; background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      padding: 6px 13px; border-radius: 18px;
+      animation: chipIn .45s ease backwards;
+    }
+    .hero-group .chip:nth-child(2) { animation-delay: .06s; }
+    .hero-group .chip:nth-child(3) { animation-delay: .12s; }
+    @keyframes chipIn { from { opacity: 0; transform: translateY(5px); } }
+    .chip-soft { background: rgba(255,255,255,0.10); color: rgba(255,255,255,0.88); }
+    .chip-idx  { font-size: 10.5px; padding: 3px 10px; opacity: .85; }
+    .chip-alert { background: #fff; color: #B42318; font-weight: 700; text-decoration: none; border-color: #fff; }
+    .chip .live {
+      display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+      background: #7CF0A8; margin-right: 6px; vertical-align: 1px;
+      animation: livePulse 1.6s ease-in-out infinite;
+    }
+    @keyframes livePulse { 50% { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-mascot, .hero-text, .hero-info, .wx-fade { transition-duration: .01s; transition-delay: 0s; }
+      .hero-mascot.moving img, .chip, .chip .live { animation: none; }
     }
 
     .tagline {
@@ -497,17 +501,29 @@
       </div>
 
       <!-- HERO CARD -->
-      <div class="hero-card">
+      <div class="hero-card" id="heroCard">
         <div class="hero-text">
-          <h2>Hello<br>Teacher!</h2>
           <div class="hero-weather" id="heroWeather">
-            <div class="hero-weather-row"><svg id="wxIcon1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg><span id="wxTemp"></span></div>
-            <div class="hero-weather-row"><svg id="wxIcon2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg><span id="wxRain"></span></div>
+            <div class="hero-weather-row">
+              <svg class="wx-fade" id="wxIcon1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+              <span class="wx-fade" id="wxPlace"></span><span id="wxTemp"></span>
+            </div>
+            <div class="hero-weather-row">
+              <svg class="wx-fade wx-rain" id="wxIcon2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label=""></svg>
+            </div>
           </div>
         </div>
-        <div class="hero-mascot-wrap">
-          <img src="mascot.png" alt="Maskot" onerror="this.parentElement.style.display='none'" />
+
+        <!-- panel jadwal: muncul saat maskot digeser ke kiri -->
+        <div class="hero-info" id="heroInfo" aria-live="polite">
+          <div class="hero-group" id="heroGroup"></div>
+          <div id="heroInv"></div>
         </div>
+
+        <!-- maskot = tombol on/off -->
+        <button class="hero-mascot" id="mascotBtn" type="button" aria-pressed="false" aria-label="Lihat jadwal mengajar hari ini">
+          <img src="mascot.png" alt="" onerror="this.closest('.hero-mascot').style.display='none'" />
+        </button>
       </div>
 
       <div class="tagline">Ready for inspiring today?</div>
@@ -916,48 +932,87 @@ async function mbLoadSched(){
       try{localStorage.setItem('mb_home_sched',JSON.stringify(g));}catch(e){}return g;}}catch(e){}
   try{return JSON.parse(localStorage.getItem('mb_home_sched')||'[]');}catch(e){return [];}
 }
-function mbMsgs(sch,bills){
-  const m=[],n=new Date(),dn=MBD[(n.getDay()+6)%7],nm=n.getHours()*60+n.getMinutes();
+function mbToday(sch,bills){
+  const n=new Date(),dn=MBD[(n.getDay()+6)%7],nm=n.getHours()*60+n.getMinutes();
   const tm=t=>{const p=String(t).split(':');return +p[0]*60+(+p[1]||0);};
-  const fn=s=>(s.teacher||'').split(' ')[0];
-  if(sch&&sch.length){
-    const g=sch.filter(s=>s.day===dn).sort((a,b)=>tm(a.start)-tm(b.start));
-    const cur=g.filter(s=>tm(s.start)<=nm&&nm<tm(s.end)),nxt=g.filter(s=>tm(s.start)>nm);
-    if(cur[0])m.push({c:'t',t:`Sedang mengajar · ${cur[0].zone} (${fn(cur[0])}) sampai ${cur[0].end}`});
-    if(nxt[0])m.push({c:'t',t:`Nanti jam ${nxt[0].start} mengajar · ${nxt[0].zone} (${fn(nxt[0])})`+(nxt.length>1?` +${nxt.length-1} kelas lagi`:'')});
-    else if(g.length&&!cur[0])m.push({c:'t',t:'Semua kelas hari ini sudah selesai'});
-    else if(!g.length)m.push({c:'t',t:'Hari ini tidak ada jadwal mengajar'});
-  }
-  const by={};(bills||[]).filter(b=>b.diff<=2&&b.diff>=-14).forEach(b=>{(by[b.diff]=by[b.diff]||[]).push(b);});
-  Object.keys(by).map(Number).sort((a,b)=>a-b).forEach(d=>{
-    const a=by[d],nm2=a.slice(0,2).map(b=>b.name.split(' ').slice(0,2).join(' ')).join(', ')+(a.length>2?` +${a.length-2}`:'');
-    if(d<0)m.push({c:'o',t:`Lewat ${-d} hari: invoice ${nm2} belum dibuat`});
-    else if(d===0)m.push({c:'b',t:`Hari ini: buat invoice ${nm2}`});
-    else m.push({c:'b',t:`${d} hari lagi: invoice ${nm2} perlu dibuat`});
-  });
-  return m;
+  const classes=(sch||[]).filter(s=>s.day===dn).sort((a,b)=>tm(a.start)-tm(b.start));
+  const first=classes.findIndex(s=>tm(s.end)>nm);          // kelas yang sedang / akan berlangsung
+  const inv=(bills||[]).filter(b=>b.diff<=2&&b.diff>=-14).length;
+  return {classes:classes,first:first<0?0:first,done:classes.length>0&&first<0,invoices:inv,
+          isLive:i=>classes[i]&&tm(classes[i].start)<=nm&&nm<tm(classes[i].end)};
 }
-(function runHelloNotice(){
-  const h=document.querySelector('.hero-text h2');if(!h)return;
-  const HELLO=h.innerHTML,wait=ms=>new Promise(r=>setTimeout(r,ms));
-  let sch=[],bills=[],msgs=[],playing=false,started=false;
-  try{sch=JSON.parse(localStorage.getItem('mb_home_sched')||'[]');bills=mbBills(JSON.parse(localStorage.getItem('mb_home_bill')||'[]'));}catch(e){}
-  const set=async(html,cls)=>{h.classList.add('f');await wait(300);h.innerHTML=html;h.className=cls||'';await wait(30);h.classList.remove('f');};
-  async function play(){
-    if(playing||!msgs.length)return;playing=true;
-    for(const x of msgs){await set(x.t,'notice '+x.c);await wait(4200);}
-    await set(HELLO,'');playing=false;
+function mbHM(t){const p=String(t||'').split(':');return (p[0]||'0').padStart(2,'0')+'.'+(p[1]||'00').padStart(2,'0');}
+function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ── MASKOT = TOMBOL ON/OFF — geser ke kiri: lihat jadwal mengajar hari ini; geser ke kanan: kembali ── */
+(function runMascotToggle(){
+  const card=document.getElementById('heroCard'),btn=document.getElementById('mascotBtn'),
+        info=document.getElementById('heroInfo'),grp=document.getElementById('heroGroup'),invEl=document.getElementById('heroInv');
+  if(!card||!btn)return;
+  let sch=[],bills=[],ready=false,idx=null,open=false,busy=false,swiped=false;
+  try{
+    const c=JSON.parse(localStorage.getItem('mb_home_sched')||'null');
+    if(Array.isArray(c)){sch=c;ready=true;}
+    bills=mbBills(JSON.parse(localStorage.getItem('mb_home_bill')||'[]'));
+  }catch(e){}
+
+  const chip=(cls,html)=>'<span class="chip '+cls+'">'+html+'</span>';
+  function render(){
+    const t=mbToday(sch,bills);let h='',cycle=false;
+    if(!ready){
+      h=chip('chip-soft','Memuat jadwal…');
+    }else if(!t.classes.length){
+      h=chip('chip-soft','Tidak ada jadwal hari ini');
+    }else if(t.done){
+      h=chip('chip-soft','Semua kelas selesai');
+    }else{
+      const i=idx===null?t.first:idx,s=t.classes[i],fn=(s.teacher||'').split(' ')[0];
+      h=chip('',(t.isLive(i)?'<i class="live"></i>':'')+mbEsc(s.zone))+
+        chip('',mbEsc(fn)+' - '+mbHM(s.start)+' - '+mbHM(s.end));
+      if(t.classes.length>1){h+=chip('chip-idx',(i+1)+'/'+t.classes.length);cycle=true;}
+    }
+    grp.innerHTML=h;
+    grp.classList.toggle('cycle',cycle);
+    grp.title=cycle?'Ketuk untuk kelas lainnya':'';
+    invEl.innerHTML=t.invoices>0?'<a class="chip chip-alert" href="./invoice-mb.html">'+t.invoices+' Invoice *</a>':'';
+    info.classList.toggle('has-inv',t.invoices>0);
   }
-  const rebuild=()=>{msgs=mbMsgs(sch,bills);if(!started&&msgs.length){started=true;setTimeout(play,900);}};
-  h.addEventListener('click',()=>{msgs=mbMsgs(sch,bills);play();});
-  rebuild();
-  mbLoadSched().then(x=>{sch=x;msgs=mbMsgs(sch,bills);if(!started&&msgs.length){started=true;setTimeout(play,900);}});
-  mbLoadBills('mb_home_bill').then(x=>{bills=mbBills(x);msgs=mbMsgs(sch,bills);if(!started&&msgs.length){started=true;setTimeout(play,900);}});
+  grp.addEventListener('click',()=>{
+    const t=mbToday(sch,bills);if(t.classes.length<2||t.done)return;
+    const cur=idx===null?t.first:idx;idx=(cur+1)%t.classes.length;render();
+  });
+
+  const measure=()=>card.style.setProperty('--dx',(card.clientWidth-btn.offsetWidth+2)+'px');
+  function setOpen(v){
+    if(busy||v===open)return;busy=true;open=v;
+    measure();
+    if(v){idx=null;render();}
+    card.classList.toggle('is-open',v);
+    btn.setAttribute('aria-pressed',v?'true':'false');
+    btn.setAttribute('aria-label',v?'Kembali ke cuaca':'Lihat jadwal mengajar hari ini');
+    btn.classList.remove('moving');void btn.offsetWidth;btn.classList.add('moving');
+    setTimeout(()=>{btn.classList.remove('moving');busy=false;},850);
+  }
+  btn.addEventListener('click',()=>{if(swiped){swiped=false;return;}setOpen(!open);});
+
+  /* geser jari di kartu: ke kiri = buka, ke kanan = tutup */
+  let sx=null,sy=0;
+  card.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;swiped=false;},{passive:true});
+  card.addEventListener('touchend',e=>{
+    if(sx===null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5){swiped=true;setOpen(dx<0);}
+  },{passive:true});
+
+  window.addEventListener('resize',measure);
+  measure();render();
+  setInterval(()=>{if(open&&idx===null)render();},60000);
+  mbLoadSched().then(x=>{sch=x;ready=true;render();});
+  mbLoadBills('mb_home_bill').then(x=>{bills=mbBills(x);render();});
 })();
 
-    /* ── CUACA HERO — 3 lokasi bergantian dengan efek ketik (Open-Meteo, tanpa API key) ──
-       Tiap lokasi: baris 1 = nama + suhu, baris 2 = prakiraan hujan ±1 jam.
-       Gagal/offline -> baris kosong (kartu tidak berubah tinggi). */
+    /* ── CUACA HERO — 3 lokasi bergantian (Open-Meteo, tanpa API key) ──
+       Nama daerah muncul perlahan (fade), hanya suhu yang diketik.
+       Hujan = simbol ikon saja (tanpa teks). Gagal/offline -> kosong. */
     (function runHeroWeather() {
       const PLACES = [
         { name: 'Cinangka',     lat: -6.10, lon: 105.96 },
@@ -965,18 +1020,18 @@ function mbMsgs(sch,bills){
         { name: 'Dasana Indah', lat: -6.23, lon: 106.63 }
       ];
       const TTL = 15 * 60 * 1000, KEY = 'mb_wx_multi_v1';
-      const TYPE_SPEED = 55, ERASE_SPEED = 25, HOLD = 3200;
+      const TYPE_SPEED = 60, ERASE_SPEED = 25, HOLD = 3600;
       const ICONS = {
         sun:   '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>',
         cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
         rain:  '<path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><path d="M8 19v2M12 19v2M16 19v2M8 14v2M12 14v2M16 14v2"/>',
         storm: '<path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><path d="M13 11l-4 6h6l-4 6"/>'
       };
-      const row1 = document.getElementById('wxTemp'), row2 = document.getElementById('wxRain');
-      const ic1  = document.getElementById('wxIcon1'), ic2 = document.getElementById('wxIcon2');
+      const placeEl = document.getElementById('wxPlace'), tempEl = document.getElementById('wxTemp');
+      const ic1 = document.getElementById('wxIcon1'), ic2 = document.getElementById('wxIcon2');
       const cursor = document.createElement('span');
       cursor.className = 'hero-status-cursor'; cursor.textContent = '▏';
-      let items = [];   // [{l1, i1, l2, i2}]
+      let items = [];   // [{place, t, bs, be, i1, i2, label}]
 
       function iconFor(code) {
         if (code >= 95) return ICONS.storm;
@@ -993,14 +1048,14 @@ function mbMsgs(sch,bills){
           const p1 = h.precipitation_probability[i + 1], p2 = h.precipitation_probability[i + 2];
           const mm1 = h.precipitation[i + 1] || 0;
           const raining = (cur.precipitation || 0) > 0.1 || (cur.weather_code >= 51 && cur.weather_code <= 99);
-          let msg, bold, ic;
-          if (raining)                     { bold = 'Sedang hujan'; msg = bold; ic = ICONS.rain; }
-          else if (p1 >= 50 || mm1 >= 0.3) { bold = 'Hujan'; msg = bold + ' ±1 jam lagi (' + Math.round(p1) + '%)'; ic = ICONS.rain; }
-          else if (p2 >= 60)               { bold = 'Hujan'; msg = bold + ' ±2 jam lagi (' + Math.round(p2) + '%)'; ic = ICONS.rain; }
-          else                             { bold = 'Tidak hujan'; msg = bold + ' 1 jam ke depan'; ic = ICONS.sun; }
+          let label, ic;
+          if (raining)                     { label = 'Sedang hujan';          ic = ICONS.rain; }
+          else if (p1 >= 50 || mm1 >= 0.3) { label = 'Hujan ±1 jam lagi';    ic = ICONS.rain; }
+          else if (p2 >= 60)               { label = 'Hujan ±2 jam lagi';    ic = ICONS.rain; }
+          else                             { label = 'Tidak hujan 1 jam ke depan'; ic = ICONS.sun; }
           const temp = Math.round(cur.temperature_2m) + '°C';
-          const l1 = place.name + ' · ' + temp;
-          return { l1: l1, s1: l1.length - temp.length, e1: l1.length, i1: iconFor(cur.weather_code), l2: msg, s2: 0, e2: bold.length, i2: ic };
+          const t = '• ' + temp;
+          return { place: place.name, t: t, bs: 2, be: t.length, i1: iconFor(cur.weather_code), i2: ic, label: label };
         } catch (e) { return null; }
       }
       function apply(arr) {
@@ -1064,15 +1119,20 @@ function mbMsgs(sch,bills){
         while (true) {
           if (!items.length) { await sleep(500); continue; }
           const it = items[k % items.length];
-          ic1.innerHTML = it.i1; ic2.innerHTML = '';
-          await typeInto(row1, it.l1, it.s1, it.e1);
-          ic2.innerHTML = it.i2;
-          await typeInto(row2, it.l2, it.s2, it.e2);
+          ic1.innerHTML = it.i1; placeEl.textContent = it.place;
+          void placeEl.offsetWidth;
+          ic1.classList.add('show'); placeEl.classList.add('show');   // nama daerah muncul perlahan
+          await sleep(1100);
+          await typeInto(tempEl, it.t, it.bs, it.be);                 // hanya suhu yang diketik
           cursor.remove();
+          ic2.innerHTML = it.i2; ic2.setAttribute('aria-label', it.label);
+          ic2.classList.add('show');                                  // hujan = simbol saja
           await sleep(HOLD);
-          await eraseFrom(row2, it.l2, it.s2, it.e2); ic2.innerHTML = '';
-          await eraseFrom(row1, it.l1, it.s1, it.e1);
+          ic2.classList.remove('show');
+          await eraseFrom(tempEl, it.t, it.bs, it.be);
           cursor.remove();
+          ic1.classList.remove('show'); placeEl.classList.remove('show');
+          await sleep(1100);
           k++;
         }
       }
