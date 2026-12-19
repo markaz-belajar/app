@@ -93,7 +93,9 @@
       display: flex;
       align-items: center;
       margin-bottom: 14px;
+      position: relative; z-index: 4; pointer-events: none;
     }
+    .badge-row > * { pointer-events: auto; }
 
     /* DAY / YEAR BADGE — pengganti "Active" */
     .day-year-badge {
@@ -193,7 +195,7 @@
     /* ── PANEL JADWAL (kanan) ── */
     .hero-info {
       position: absolute; top: 0; bottom: 0; right: 16px;
-      left: max(232px, calc(100% - 168px));
+      left: 190px;
       z-index: 2;
       display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
       gap: 14px; padding: 18px 0;
@@ -203,7 +205,7 @@
     .hero-group { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: 100%; transition: opacity .22s ease; }
     .hero-group.cycle { cursor: pointer; }
     .chip {
-      display: inline-block; max-width: 100%;
+      display: inline-block; flex-shrink: 0; white-space: nowrap;
       font-size: 13px; font-weight: 500; line-height: 1.25; text-align: center;
       color: #fff; background: rgba(255,255,255,0.18);
       border: 1px solid rgba(255,255,255,0.32);
@@ -213,7 +215,8 @@
     .hero-group .chip:nth-child(2) { animation-delay: .06s; }
     @keyframes chipIn { from { opacity: 0; transform: translateY(5px); } }
     .chip-alert { background: #fff; color: #B42318; font-weight: 700; text-decoration: none; border-color: #fff; }
-    @media (max-width: 480px) { .chip { font-size: 12px; padding: 5px 11px; } }
+    @media (max-width: 480px) { .chip { font-size: 12px; padding: 5px 10px; } }
+    @media (max-width: 360px) { .chip { font-size: 11px; padding: 4px 9px; } }
     @media (prefers-reduced-motion: reduce) { .chip { animation: none; } .wx-fade { transition-duration: .01s; } }
 
     .tagline {
