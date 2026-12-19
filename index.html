@@ -93,9 +93,8 @@
       display: flex;
       align-items: center;
       margin-bottom: 14px;
-      position: relative; z-index: 4; pointer-events: none;
     }
-    .badge-row > * { pointer-events: auto; }
+    .day-year-badge { will-change: transform; }
 
     /* DAY / YEAR BADGE — pengganti "Active" */
     .day-year-badge {
@@ -163,6 +162,7 @@
     }
     .hero-weather-row { display: flex; align-items: center; gap: 7px; min-height: 22px; line-height: 1.3; white-space: nowrap; }
     .hero-weather-row svg { width: 16px; height: 16px; flex-shrink: 0; opacity: .9; }
+    .hero-weather { display: flex; flex-direction: column; gap: 4px; }
     .hero-weather b { font-weight: 700; }
     #wxPlace { display: inline-block; }
     #wxTemp { margin-left: -1px; }
@@ -214,10 +214,23 @@
     }
     .hero-group .chip:nth-child(2) { animation-delay: .06s; }
     @keyframes chipIn { from { opacity: 0; transform: translateY(5px); } }
+    /* kelas yang SEDANG berlangsung: hijau mencolok */
+    .chip.now {
+      background: #1FB56F; border-color: #8CF5BF; color: #fff; font-weight: 600;
+      animation: chipIn .4s ease backwards, nowGlow 2.2s ease-in-out .4s infinite;
+    }
+    @keyframes nowGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(80,230,150,.55), 0 4px 14px rgba(10,140,80,.40); }
+      50%      { box-shadow: 0 0 0 5px rgba(80,230,150,0), 0 4px 14px rgba(10,140,80,.40); }
+    }
+    /* indikator jumlah kelas: titik aktif terang, lainnya redup */
+    .dots { display: flex; gap: 6px; margin: 2px 6px 0 0; }
+    .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.32); transition: background .25s ease, transform .25s ease; }
+    .dots i.on { background: #fff; transform: scale(1.2); }
     .chip-alert { background: #fff; color: #B42318; font-weight: 700; text-decoration: none; border-color: #fff; }
     @media (max-width: 480px) { .chip { font-size: 12px; padding: 5px 10px; } }
     @media (max-width: 360px) { .chip { font-size: 11px; padding: 4px 9px; } }
-    @media (prefers-reduced-motion: reduce) { .chip { animation: none; } .wx-fade { transition-duration: .01s; } }
+    @media (prefers-reduced-motion: reduce) { .chip, .chip.now { animation: none; } .wx-fade { transition-duration: .01s; } }
 
     .tagline {
       text-align: center;
@@ -488,7 +501,10 @@
             <div class="hero-weather-row">
               <svg class="wx-fade" id="wxIcon1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
               <span class="wx-fade" id="wxPlace"></span><span id="wxTemp"></span>
-              <svg class="wx-fade" id="wxIcon2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label=""></svg>
+            </div>
+            <div class="hero-weather-row">
+              <svg class="wx-fade" id="wxIcon2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
+              <span class="wx-fade" id="wxRain"></span>
             </div>
           </div>
         </div>
@@ -917,7 +933,8 @@ function mbToday(sch,bills){
   const classes=(sch||[]).filter(s=>s.day===dn).sort((a,b)=>tm(a.start)-tm(b.start));
   const first=classes.findIndex(s=>tm(s.end)>nm);          // kelas yang sedang / akan berlangsung
   const inv=(bills||[]).filter(b=>b.diff<=2&&b.diff>=-14).length;
-  return {classes:classes,first:first<0?0:first,done:classes.length>0&&first<0,invoices:inv};
+  return {classes:classes,first:first<0?0:first,done:classes.length>0&&first<0,invoices:inv,
+          isLive:i=>!!classes[i]&&tm(classes[i].start)<=nm&&nm<tm(classes[i].end)};
 }
 function mbHM(t){const p=String(t||'').split(':');return (p[0]||'0').padStart(2,'0')+'.'+(p[1]||'00').padStart(2,'0');}
 function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
@@ -928,7 +945,8 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
   if(!card||!btn)return;
   const img=btn.querySelector('img'),text=card.querySelector('.hero-text'),info=document.getElementById('heroInfo'),
         grp=document.getElementById('heroGroup'),invEl=document.getElementById('heroInv');
-  let sch=[],bills=[],ready=false,idx=null,p=0,dxMax=0,raf=0;
+  let sch=[],bills=[],ready=false,idx=null,p=0,dxMax=0,raf=0,badgeMax=0;
+  const badge=document.getElementById('dayYearBadge');
   try{
     const c=JSON.parse(localStorage.getItem('mb_home_sched')||'null');
     if(Array.isArray(c)){sch=c;ready=true;}
@@ -943,28 +961,33 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
     else if(t.done){ h=chip('','Semua kelas selesai'); }
     else{
       const i=idx===null?t.first:idx,s=t.classes[i],fn=(s.teacher||'').split(' ')[0];
-      h=chip('',mbEsc(s.zone))+chip('',mbEsc(fn)+' - '+mbHM(s.start)+' - '+mbHM(s.end));
-      cycle=t.classes.length>1;
+      const lv=t.isLive(i)?'now':'';
+      h=chip(lv,mbEsc(s.zone))+chip(lv,mbEsc(fn)+' - '+mbHM(s.start)+' - '+mbHM(s.end));
+      if(t.classes.length>1){
+        h+='<span class="dots">'+t.classes.map((_,k)=>'<i'+(k===i?' class="on"':'')+'></i>').join('')+'</span>';
+        cycle=true;
+      }
     }
     grp.innerHTML=h;
     grp.classList.toggle('cycle',cycle);
     invEl.innerHTML=t.invoices>0?'<a class="chip chip-alert" href="./invoice-mb.html">'+t.invoices+' Invoice *</a>':'';
     info.classList.toggle('has-inv',t.invoices>0);
   }
-  /* beberapa kelas hari ini: ganti otomatis tiap 3,6 detik, atau ketuk chip */
+  /* beberapa kelas hari ini: ganti otomatis tiap 4,5 detik, atau ketuk chip */
   function nextClass(){
     const t=mbToday(sch,bills);if(t.classes.length<2||t.done)return;
     const cur=idx===null?t.first:idx;idx=(cur+1)%t.classes.length;
     grp.style.opacity=0;setTimeout(()=>{render();grp.style.opacity=1;},220);
   }
   grp.addEventListener('click',nextClass);
-  setInterval(()=>{if(p>.97&&!dragging)nextClass();},3600);
+  setInterval(()=>{if(p>.97&&!dragging)nextClass();},4500);
 
   /* p: 0 = maskot di kanan (Hello + cuaca), 1 = maskot di kiri (jadwal) */
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function apply(q){
     p=q;
     btn.style.transform='translateX('+(-dxMax*q).toFixed(2)+'px)';
+    if(badge)badge.style.transform='translateX('+(badgeMax*q).toFixed(2)+'px)';   // badge Day/Year menghindar ke sisi seberang maskot
     const b=5*Math.sin(Math.PI*q);                              // buram saat bergerak, jelas saat diam
     img.style.filter=b>.25?'blur('+b.toFixed(2)+'px)':'none';
     const ot=clamp(1-q*2.2,0,1);                                 // Hello + cuaca memudar duluan
@@ -995,7 +1018,7 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
       if(f<1)raf=requestAnimationFrame(step);else settle(t);
     })(t0);
   }
-  function measure(){dxMax=Math.max(0,card.clientWidth-btn.offsetWidth-8);apply(p);}
+  function measure(){dxMax=Math.max(0,card.clientWidth-btn.offsetWidth-8);if(badge)badgeMax=Math.max(0,badge.parentElement.clientWidth-badge.offsetWidth);apply(p);}
 
   /* ── tarik dengan jari / mouse ── */
   let down=false,dragging=false,sx=0,sy=0,sp=0,pid=null,lastX=0,lastT=0,vel=0,suppressUntil=0;
@@ -1061,7 +1084,7 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
         storm: '<path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><path d="M13 11l-4 6h6l-4 6"/>'
       };
       const placeEl = document.getElementById('wxPlace'), tempEl = document.getElementById('wxTemp');
-      const ic1 = document.getElementById('wxIcon1'), ic2 = document.getElementById('wxIcon2');
+      const ic1 = document.getElementById('wxIcon1'), ic2 = document.getElementById('wxIcon2'), rainEl = document.getElementById('wxRain');
       const cursor = document.createElement('span');
       cursor.className = 'hero-status-cursor'; cursor.textContent = '▏';
       let items = [];   // [{place, t, bs, be, i1, i2, label}]
@@ -1081,8 +1104,9 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
           const p1 = h.precipitation_probability[i + 1], p2 = h.precipitation_probability[i + 2];
           const mm1 = h.precipitation[i + 1] || 0;
           const raining = (cur.precipitation || 0) > 0.1 || (cur.weather_code >= 51 && cur.weather_code <= 99);
-          const rain = raining || p1 >= 50 || mm1 >= 0.3 || p2 >= 60;
-          const label = raining ? 'Sedang hujan' : (rain ? 'Akan hujan' : 'Tidak hujan');
+          const soon1 = p1 >= 50 || mm1 >= 0.3, soon2 = p2 >= 60;
+          const rain = raining || soon1 || soon2;
+          const label = raining ? 'Sedang hujan' : soon1 ? 'Hujan 1j lagi' : soon2 ? 'Hujan 2j lagi' : '';
           const temp = Math.round(cur.temperature_2m) + '°C';
           const t = '• ' + temp;
           return { place: place.name, t: t, bs: 2, be: t.length, i1: iconFor(cur.weather_code), i2: ICONS.umbrella, rain: rain, label: label };
@@ -1155,12 +1179,12 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
           await sleep(1100);
           await typeInto(tempEl, it.t, it.bs, it.be);                 // hanya suhu yang diketik
           cursor.remove();
-          if (it.rain) {                                               // hujan = simbol payung kecil, hanya bila hujan
-            ic2.innerHTML = it.i2; ic2.setAttribute('aria-label', it.label);
-            ic2.classList.add('show');
+          if (it.rain) {                                               // info hujan: ikon payung + teks pendek
+            ic2.innerHTML = it.i2; rainEl.textContent = it.label;
+            ic2.classList.add('show'); rainEl.classList.add('show');
           }
           await sleep(HOLD);
-          ic2.classList.remove('show');
+          ic2.classList.remove('show'); rainEl.classList.remove('show');
           await eraseFrom(tempEl, it.t, it.bs, it.be);
           cursor.remove();
           ic1.classList.remove('show'); placeEl.classList.remove('show');
