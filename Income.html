@@ -573,10 +573,31 @@ function invoiceRecords(inv){
   let items=inv.invoice_items;
   if(typeof items==='string'){try{items=JSON.parse(items);}catch(e){items=[];}}
   if(!Array.isArray(items)||!items.length)items=[{label:'Layanan Bimbingan Belajar',type:'—',price:total}];
-  const sum=items.reduce((s,i)=>s+(Number(i.price)||0),0);
+  const prices=items.map(i=>Number(i.price)||0);
+  const sum=prices.reduce((s,x)=>s+x,0);
+  // Diskon: kolom discount_* bisa hilang dari Sheets → hitung ulang dari selisih jumlah item − total invoice
+  const invAmt=Number(inv.amount)||0;
+  let disc=Number(inv.discount_amount)||0;
+  if(!(disc>0)&&sum>invAmt&&invAmt>0)disc=sum-invAmt;
+  let dname=String(inv.discount_name||'');
+  if(!dname){const mi=items.find(i=>i&&i.disc&&i.disc.name);if(mi)dname=mi.disc.name;}
+  // Diskon pendaftaran (voucher / promo awal tahun) memotong Biaya Pendaftaran, bukan program belajar
+  const regIdx=items.findIndex(i=>String(i.label||'').toUpperCase().includes('PENDAFTARAN'));
+  const regDisc=disc>0&&regIdx>=0&&(/pendaftaran/i.test(dname)||(!dname&&(disc===200000||disc===160000)));
+  const net=prices.slice();
+  if(disc>0){
+    let rest=disc;
+    if(regDisc){const cut=Math.min(rest,net[regIdx]);net[regIdx]-=cut;rest-=cut;}
+    if(rest>0){ // diskon umum / sisa diskon → dibagi proporsional ke semua item
+      const base=net.reduce((s,x)=>s+x,0);let used=0;
+      net.forEach((x,i)=>{const c=i===net.length-1?rest-used:Math.round(base>0?rest*x/base:0);used+=c;net[i]=x-c;});
+    }
+  }
+  const nsum=net.reduce((s,x)=>s+x,0);
   let acc=0;const out=[];
   items.forEach((it,i)=>{
-    const part=i===items.length-1?total-acc:Math.round(sum>0?total*(Number(it.price)||0)/sum:(i===0?total:0));
+    // skala ke nilai yang diakui (mis. pembayaran sebagian / dasar "pembayaran diterima")
+    const part=i===items.length-1?total-acc:Math.round(nsum>0?total*net[i]/nsum:(i===0?total:0));
     acc+=part;if(!part)return;
     out.push({id:inv.__backendId+'#'+i,date,cat:catFromItem(inv,it),amount:part,src:'invoice',desc:inv.student_name||'—',ref:inv.invoice_number||'',by:inv.created_by||'',raw:inv});
   });
