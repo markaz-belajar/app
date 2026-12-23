@@ -2216,12 +2216,21 @@ function buildInv(){
 function renderPrev(){document.getElementById('previewDoc').innerHTML=buildInv();}
 // Diskon invoice yang sudah tersimpan. Kolom diskon bisa hilang saat dibaca dari Sheets,
 // jadi dihitung ulang dari selisih (jumlah item − total) dan nama diambil dari cadangan.
-function getInvDiscount(inv,items){
+const DISC_ITEM_PREFIX='Diskon: ';
+function getInvDiscount(inv,allItems){
+  const negs=(allItems||[]).filter(it=>(parseInt(it.price)||0)<0);
+  if(negs.length){
+    const items=(allItems||[]).filter(it=>(parseInt(it.price)||0)>=0);
+    const amt=negs.reduce((s,it)=>s-(parseInt(it.price)||0),0);
+    const name=negs.map(it=>String(it.label||'').replace(/^Diskon:\s*/i,'').trim()).filter(Boolean).join(' + ')||'Potongan';
+    return{amount:amt,name,type:'nominal',value:amt,subtotal:items.reduce((s,it)=>s+(parseInt(it.price)||0),0),items};
+  }
+  const items=allItems||[];
   const itemsSum=(items||[]).reduce((s,it)=>s+(parseInt(it.price)||0),0);
   const amount=parseInt(inv.amount)||0;
   let discAmt=parseInt(inv.discount_amount)||0;
   if(!(discAmt>0)&&itemsSum>amount&&amount>0)discAmt=itemsSum-amount;
-  if(!(discAmt>0))return{amount:0,name:'',type:'',value:0,subtotal:amount||itemsSum};
+  if(!(discAmt>0))return{amount:0,name:'',type:'',value:0,subtotal:amount||itemsSum,items};
   let name=inv.discount_name||'';
   let type=inv.discount_type||'',value=inv.discount_value||0;
   if(!name){
@@ -2234,7 +2243,7 @@ function getInvDiscount(inv,items){
       if(c){name=c.name||'';type=c.type||type;value=c.value||value;}
     }catch(e){}
   }
-  return{amount:discAmt,name:name||'Potongan',type,value,subtotal:itemsSum>0?itemsSum:(amount+discAmt)};
+  return{amount:discAmt,name:name||'Potongan',type,value,subtotal:itemsSum>0?itemsSum:(amount+discAmt),items};
 }
 function printFromForm(){if(!student&&progs.length===0&&!regOn){showToast('Lengkapi data invoice terlebih dahulu.',false);return;}_renderPDF(buildInv(),document.getElementById('invoiceNumber').value+'.pdf',false);}
 
@@ -2269,7 +2278,9 @@ async function finishInvoice(){
 
   const disc=getDiscountInfo(subtotal);
   const grandTotal=subtotal-disc.amount;
-  if(disc.amount>0&&invoiceItems[0])invoiceItems[0].disc={name:disc.name,type:disc.type,value:disc.value,amount:disc.amount};
+  // Diskon disimpan sebagai baris item bernilai minus, karena item pasti tersimpan di Sheets
+  // dan terbaca kembali di perangkat mana pun (kolom diskon terpisah tidak selalu terbaca).
+  if(disc.amount>0)invoiceItems.push({label:DISC_ITEM_PREFIX+(disc.name||'Diskon'),type:'—',dur:'',price:-disc.amount});
 
   const invData={
     __backendId: 'gs_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
@@ -3151,7 +3162,7 @@ function downloadInvoicePDF(invId){
       _sigMode = sigCache[inv.invoice_number] || 'kosong';
     } catch(e) {}
   }
-  const html=buildInvHTML({invNum:inv.invoice_number,creator:inv.created_by,notes:inv.notes||'',invDate:inv.created_date,dueDate:inv.due_date,pName:inv.student_parent||(st?st.parentName:inv.student_name),sName:inv.student_name,jenjang:inv.student_jenjang||'',guru:st?st.guru:'',alamat:inv.student_alamat||(st?st.alamat:''),nomorInduk:inv.student_nomor_induk||(st?st.nomorInduk:''),items,subtotal:baseSubtotal,discount_name:_d.name,discount_type:_d.type,discount_value:_d.value,discount_amount:discAmt,signature_mode:_sigMode});
+  const html=buildInvHTML({invNum:inv.invoice_number,creator:inv.created_by,notes:inv.notes||'',invDate:inv.created_date,dueDate:inv.due_date,pName:inv.student_parent||(st?st.parentName:inv.student_name),sName:inv.student_name,jenjang:inv.student_jenjang||'',guru:st?st.guru:'',alamat:inv.student_alamat||(st?st.alamat:''),nomorInduk:inv.student_nomor_induk||(st?st.nomorInduk:''),items:_d.items,subtotal:baseSubtotal,discount_name:_d.name,discount_type:_d.type,discount_value:_d.value,discount_amount:discAmt,signature_mode:_sigMode});
   _renderPDF(html,inv.invoice_number+(inv.payment_status==='paid'?'_LUNAS':'')+'.pdf',inv.payment_status==='paid');
 }
 
@@ -3798,6 +3809,7 @@ function prefillRenewal(d) {
         progs = [];
         d.items.forEach(it => {
           if ((it.label || '') === 'Biaya Pendaftaran') return; // renewal tidak perlu biaya daftar
+          if ((parseInt(it.price) || 0) < 0) return; // baris diskon tidak ikut diperpanjang
           pc++;
           progs.push({
             id: pc,
