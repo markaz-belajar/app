@@ -465,7 +465,62 @@
       padding: 2px 6px; border-radius: 20px;
       border: 1px solid #FFE08A; white-space: nowrap;
     }
+    /* ══════════ NIGHT MODE (otomatis 21.00 - 05.00) ══════════ */
+    html.night {
+      --white: #16212E; --bg: #0E1722; --ink: #E8EEF4; --ink-faint: #7F93A6;
+      --border: #233244; --blue: #5AAEE6; --shadow-card: 0 4px 20px rgba(0,0,0,0.35);
+      color-scheme: dark;
+    }
+    html.night, html.night body, html.night .page, html.night .top-section, html.night .tagline { background: #0E1722; }
+    html.night .day-year-badge { background: #172A3D; color: #8CC8F0; }
+    html.night .day-year-icon { stroke: #8CC8F0; }
+    html.night .hero-card { background: linear-gradient(135deg, #1B3A66 0%, #0D1F42 100%); box-shadow: 0 8px 28px rgba(0,0,0,0.45); }
+    html.night .tagline { color: #5CC2F2; }
+    html.night .today-info.b { color: #F5B041; }
+    html.night .today-info.o { color: #FF7A6E; }
+    html.night .quick::before { background: linear-gradient(to right, #0E1722, rgba(14,23,34,0)); }
+    html.night .quick::after  { background: linear-gradient(to left,  #0E1722, rgba(14,23,34,0)); }
+    html.night .content { box-shadow: 0 -6px 24px rgba(0,0,0,0.35); }
+    html.night .bg-blue   { background: #17324A; }
+    html.night .bg-yellow { background: #3A3118; }
+    html.night .bg-green  { background: #15362A; }
+    html.night .bg-purple { background: #2A2447; }
+    html.night .bg-orange { background: #3D2619; }
+    html.night .bg-gray   { background: #202C3A; }
+    html.night .feature-item.coming-soon .feature-icon-circle { background: #1B2735 !important; }
+    html.night .feature-item.coming-soon .feature-icon-circle svg,
+    html.night .feature-item.coming-soon .feature-icon-circle svg * { stroke: #E8EEF4; }
+    html.night .feature-item.coming-soon .feature-icon-circle svg circle[fill] { fill: #E8EEF4; }
+    html.night .feature-item circle[fill="#FFF0E6"], html.night .menu-item circle[fill="#FFF0E6"] { fill: #3D2619; }
+    html.night .soon-badge, html.night .badge-soon { background: #3A3118; color: #F2CC6B; border-color: #5C4C20; }
+    html.night .badge-new { background: #15362A; color: #7FE0AC; border-color: #245C45; }
+    html.night #seeAllPage { background: rgba(3, 8, 14, 0.62); }
+    html.night .sa-back:hover, html.night .sa-back:active { background: rgba(255,255,255,0.08); }
+
+    html.night .hero-text h2 { height: 70px; margin-bottom: -4px; }  /* agar huruf g tidak terpotong */
+    html.night .menu-icon-wrap svg, html.night .feature-item:not(.coming-soon) .feature-icon-circle svg { filter: brightness(1.35); }
+
+    /* tombol ikon untuk tes night mode */
+    .sa-night { right: 58px; }
+
+    /* Zzz pengganti maskot saat malam */
+    .zzz { display: none; position: absolute; left: 20px; right: 35px; bottom: 56px; height: 72px;
+      align-items: center; justify-content: center; gap: 5px; color: #fff; font-weight: 700; pointer-events: none; }
+    .zzz i { font-style: normal; font-size: 30px; line-height: 1; animation: zzzFloat 2.4s ease-in-out infinite; }
+    .zzz i.s { font-size: 19px; opacity: .75; }
+    .zzz i:nth-child(2) { animation-delay: .2s; }
+    .zzz i:nth-child(3) { animation-delay: .4s; }
+    .zzz i:nth-child(4) { animation-delay: .6s; }
+    .zzz i:nth-child(5) { animation-delay: .8s; }
+    .zzz i:nth-child(6) { animation-delay: 1s; }
+    @keyframes zzzFloat { 0%, 100% { transform: translateY(5px); } 50% { transform: translateY(-7px); } }
+    html.night .hero-mascot img { visibility: hidden; }
+    html.night .zzz { display: flex; }
+    @media (prefers-reduced-motion: reduce) { .zzz i { animation: none; } }
   </style>
+  <script>
+    (function () { var h = new Date().getHours(); if (h >= 21 || h < 5) document.documentElement.classList.add('night'); })();
+  </script>
 </head>
 <body>
 
@@ -496,7 +551,7 @@
       <!-- HERO CARD -->
       <div class="hero-card" id="heroCard">
         <div class="hero-text">
-          <h2>Hello<br>Teacher!</h2>
+          <h2 id="heroTitle">Hello<br>Teacher!</h2>
           <div class="hero-weather" id="heroWeather">
             <div class="hero-weather-row">
               <svg class="wx-fade" id="wxIcon1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>
@@ -518,10 +573,11 @@
         <!-- maskot = tombol on/off, juga bisa ditarik -->
         <button class="hero-mascot" id="mascotBtn" type="button" aria-pressed="false" aria-label="Lihat jadwal mengajar hari ini">
           <img src="mascot.png" alt="" draggable="false" onerror="this.closest('.hero-mascot').style.display='none'" />
+          <span class="zzz" aria-hidden="true"><i>Z</i><i>Z</i><i class="s">z</i><i class="s">z</i><i>Z</i><i class="s">z</i></span>
         </button>
       </div>
 
-      <div class="tagline">Ready for inspiring today?</div>
+      <div class="tagline" id="tagline">Ready for inspiring today?</div>
 
       <!-- QUICK ROW: diisi otomatis dari semua fitur aktif di "See all" -->
       <div class="quick" id="quick">
@@ -640,6 +696,8 @@
     <button class="sa-back" id="seeAllBack" aria-label="Tutup">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
     </button>
+
+    <button class="sa-back sa-night" id="nightBtn" type="button" aria-label="Tes night mode" aria-pressed="false"></button>
 
     <div class="sa-body">
 
@@ -989,7 +1047,7 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
     btn.style.transform='translateX('+(-dxMax*q).toFixed(2)+'px)';
     if(badge)badge.style.transform='translateX('+(badgeMax*q).toFixed(2)+'px)';   // badge Day/Year menghindar ke sisi seberang maskot
     const b=5*Math.sin(Math.PI*q);                              // buram saat bergerak, jelas saat diam
-    img.style.filter=b>.25?'blur('+b.toFixed(2)+'px)':'none';
+    img.style.filter=btn.querySelector('.zzz').style.filter=b>.25?'blur('+b.toFixed(2)+'px)':'none';
     const ot=clamp(1-q*2.2,0,1);                                 // Hello + cuaca memudar duluan
     text.style.opacity=ot;
     text.style.filter=ot<1?'blur('+((1-ot)*6).toFixed(1)+'px)':'none';
@@ -1302,6 +1360,46 @@ function mbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;'
       openSeeAll();
     });
     seeAllBack.addEventListener('click', closeSeeAll);
+  </script>
+
+  <script>
+    /* ── NIGHT MODE ──
+       Otomatis aktif jam 21.00 sampai 05.00 (jam perangkat).
+       Tombol bulan/matahari di "See all" hanya untuk tes: berlaku sampai halaman
+       dimuat ulang, atau sampai jadwal otomatis berganti. */
+    (function runNightMode() {
+      var NIGHT_START = 21, NIGHT_END = 5;
+      var ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+      var ICON_SUN  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
+      var btn = document.getElementById('nightBtn');
+      var title = document.getElementById('heroTitle');
+      var tagline = document.getElementById('tagline');
+      var theme = document.querySelector('meta[name="theme-color"]');
+      var manual = null, lastAuto = null, current = null;
+
+      function isNightTime() {
+        var h = new Date().getHours();
+        return h >= NIGHT_START || h < NIGHT_END;
+      }
+      function update() {
+        var auto = isNightTime();
+        if (lastAuto !== null && auto !== lastAuto) manual = null;
+        lastAuto = auto;
+        var night = manual === null ? auto : manual;
+        if (night === current) return;
+        current = night;
+        document.documentElement.classList.toggle('night', night);
+        title.innerHTML = night ? 'Good<br>Night' : 'Hello<br>Teacher!';
+        tagline.textContent = night ? 'Great teachers need good rest' : 'Ready for inspiring today?';
+        theme.setAttribute('content', night ? '#0E1722' : '#F9F9F9');
+        btn.innerHTML = night ? ICON_SUN : ICON_MOON;
+        btn.setAttribute('aria-pressed', night ? 'true' : 'false');
+      }
+      btn.addEventListener('click', function () { manual = !current; update(); });
+      document.addEventListener('visibilitychange', update);
+      setInterval(update, 15000);
+      update();
+    })();
   </script>
 
 </body>
