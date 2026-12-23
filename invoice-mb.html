@@ -1323,7 +1323,19 @@ async function fetchInvoicesFromSheets() {
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
   const data = await resp.json();
   if (data.error) throw new Error(data.error);
-  return data.invoices || [];
+  return (data.invoices || []).map(normalizeInvDates);
+}
+// Google Sheets mengirim tanggal sebagai timestamp UTC (mis. 2026-12-22T17:00:00.000Z = 23 Des WIB).
+// Ubah kembali ke tanggal lokal (YYYY-MM-DD) supaya tidak mundur 1 hari.
+function normalizeInvDates(inv){
+  ['created_date','due_date','payment_date'].forEach(k=>{
+    const v=inv[k];
+    if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)&&/(Z|[+-]\d{2}:?\d{2})$/.test(v)){
+      const d=new Date(v);
+      if(!isNaN(d.getTime()))inv[k]=isoDate(d);
+    }
+  });
+  return inv;
 }
 async function gasPost(action, payload) {
   // GAS Web App hanya support GET dari browser (POST kena CORS block).
@@ -2202,6 +2214,28 @@ function buildInv(){
   });
 }
 function renderPrev(){document.getElementById('previewDoc').innerHTML=buildInv();}
+// Diskon invoice yang sudah tersimpan. Kolom diskon bisa hilang saat dibaca dari Sheets,
+// jadi dihitung ulang dari selisih (jumlah item − total) dan nama diambil dari cadangan.
+function getInvDiscount(inv,items){
+  const itemsSum=(items||[]).reduce((s,it)=>s+(parseInt(it.price)||0),0);
+  const amount=parseInt(inv.amount)||0;
+  let discAmt=parseInt(inv.discount_amount)||0;
+  if(!(discAmt>0)&&itemsSum>amount&&amount>0)discAmt=itemsSum-amount;
+  if(!(discAmt>0))return{amount:0,name:'',type:'',value:0,subtotal:amount||itemsSum};
+  let name=inv.discount_name||'';
+  let type=inv.discount_type||'',value=inv.discount_value||0;
+  if(!name){
+    const metaItem=(items||[]).find(it=>it&&it.disc&&it.disc.name);
+    if(metaItem){name=metaItem.disc.name;type=metaItem.disc.type||type;value=metaItem.disc.value||value;}
+  }
+  if(!name){
+    try{
+      const c=(JSON.parse(localStorage.getItem('mrkz_inv_disc')||'{}'))[inv.invoice_number];
+      if(c){name=c.name||'';type=c.type||type;value=c.value||value;}
+    }catch(e){}
+  }
+  return{amount:discAmt,name:name||'Potongan',type,value,subtotal:itemsSum>0?itemsSum:(amount+discAmt)};
+}
 function printFromForm(){if(!student&&progs.length===0&&!regOn){showToast('Lengkapi data invoice terlebih dahulu.',false);return;}_renderPDF(buildInv(),document.getElementById('invoiceNumber').value+'.pdf',false);}
 
 function _renderPDF(invHTML,filename,paidStamp=false){
@@ -2235,6 +2269,7 @@ async function finishInvoice(){
 
   const disc=getDiscountInfo(subtotal);
   const grandTotal=subtotal-disc.amount;
+  if(disc.amount>0&&invoiceItems[0])invoiceItems[0].disc={name:disc.name,type:disc.type,value:disc.value,amount:disc.amount};
 
   const invData={
     __backendId: 'gs_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
@@ -2271,6 +2306,12 @@ async function finishInvoice(){
       sigCache[invData.invoice_number] = currentTTDMode;
       localStorage.setItem('mrkz_inv_sig', JSON.stringify(sigCache));
     } catch(e) {}
+    // Cadangan nama diskon (kolom diskon di Sheets bisa tidak terbaca kembali)
+    if(disc.amount>0){try{
+      const dc=JSON.parse(localStorage.getItem('mrkz_inv_disc')||'{}');
+      dc[invData.invoice_number]={name:disc.name,type:disc.type,value:disc.value,amount:disc.amount};
+      localStorage.setItem('mrkz_inv_disc',JSON.stringify(dc));
+    }catch(e){}}
     const result = await saveInvoiceToSheets(invData);
     // Tambah ke knownIds supaya tidak memicu notif untuk diri sendiri
     knownInvoiceIds.add(invData.__backendId);
@@ -3099,8 +3140,9 @@ function downloadInvoicePDF(invId){
   const inv=invoices.find(i=>i.__backendId===invId);if(!inv)return;
   const st=STUDENTS.find(s=>s.id===inv.student_id);
   const items=inv.invoice_items&&inv.invoice_items.length>0?inv.invoice_items:[{label:'Layanan Bimbingan Belajar',type:'—',dur:'',price:inv.amount}];
-  const discAmt=inv.discount_amount||0;
-  const baseSubtotal=discAmt>0?(inv.subtotal||(inv.amount+discAmt)):inv.amount;
+  const _d=getInvDiscount(inv,items);
+  const discAmt=_d.amount;
+  const baseSubtotal=_d.subtotal;
   // Baca signature_mode dari data invoice, fallback ke localStorage cache
   let _sigMode = inv.signature_mode || 'kosong';
   if (_sigMode === 'kosong') {
@@ -3109,7 +3151,7 @@ function downloadInvoicePDF(invId){
       _sigMode = sigCache[inv.invoice_number] || 'kosong';
     } catch(e) {}
   }
-  const html=buildInvHTML({invNum:inv.invoice_number,creator:inv.created_by,notes:inv.notes||'',invDate:inv.created_date,dueDate:inv.due_date,pName:inv.student_parent||(st?st.parentName:inv.student_name),sName:inv.student_name,jenjang:inv.student_jenjang||'',guru:st?st.guru:'',alamat:inv.student_alamat||(st?st.alamat:''),nomorInduk:inv.student_nomor_induk||(st?st.nomorInduk:''),items,subtotal:baseSubtotal,discount_name:inv.discount_name||'',discount_type:inv.discount_type||'',discount_value:inv.discount_value||0,discount_amount:discAmt,signature_mode:_sigMode});
+  const html=buildInvHTML({invNum:inv.invoice_number,creator:inv.created_by,notes:inv.notes||'',invDate:inv.created_date,dueDate:inv.due_date,pName:inv.student_parent||(st?st.parentName:inv.student_name),sName:inv.student_name,jenjang:inv.student_jenjang||'',guru:st?st.guru:'',alamat:inv.student_alamat||(st?st.alamat:''),nomorInduk:inv.student_nomor_induk||(st?st.nomorInduk:''),items,subtotal:baseSubtotal,discount_name:_d.name,discount_type:_d.type,discount_value:_d.value,discount_amount:discAmt,signature_mode:_sigMode});
   _renderPDF(html,inv.invoice_number+(inv.payment_status==='paid'?'_LUNAS':'')+'.pdf',inv.payment_status==='paid');
 }
 
