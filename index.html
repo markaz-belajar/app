@@ -503,20 +503,25 @@
     /* tombol ikon untuk tes night mode */
     .sa-night { right: 58px; }
 
-    /* Zzz pengganti maskot saat malam */
-    .zzz { display: none; position: absolute; left: 20px; right: 35px; bottom: 56px; height: 72px;
-      align-items: center; justify-content: center; gap: 5px; color: #fff; font-weight: 700; pointer-events: none; }
-    .zzz i { font-style: normal; font-size: 30px; line-height: 1; animation: zzzFloat 2.4s ease-in-out infinite; }
-    .zzz i.s { font-size: 19px; opacity: .75; }
-    .zzz i:nth-child(2) { animation-delay: .2s; }
-    .zzz i:nth-child(3) { animation-delay: .4s; }
-    .zzz i:nth-child(4) { animation-delay: .6s; }
-    .zzz i:nth-child(5) { animation-delay: .8s; }
-    .zzz i:nth-child(6) { animation-delay: 1s; }
-    @keyframes zzzFloat { 0%, 100% { transform: translateY(5px); } 50% { transform: translateY(-7px); } }
+    /* Zzz pengganti maskot saat malam: muncul satu per satu dari bawah, melayang naik, mengabur, hilang */
+    .zzz { display: none; position: absolute; left: 30px; right: 20px; bottom: 14px; height: 132px; color: #fff; font-weight: 700; pointer-events: none; }
+    .zzz i { position: absolute; left: 22%; bottom: 0; font-style: normal; font-size: 40px; line-height: 1; opacity: 0;
+      animation: zzzRise 4.5s linear infinite; }
+    .zzz i:nth-child(2) { animation-delay: 1.5s; }
+    .zzz i:nth-child(3) { animation-delay: 3s; }
+    @keyframes zzzRise {
+      0%   { opacity: 0;   filter: blur(3px); transform: translate(0, 8px) scale(.45) rotate(-8deg); }
+      15%  { opacity: 1;   filter: blur(0); }
+      55%  { opacity: .95; filter: blur(0);   transform: translate(34px, -52px) scale(.85) rotate(6deg); }
+      100% { opacity: 0;   filter: blur(7px); transform: translate(78px, -108px) scale(1.2) rotate(-10deg); }
+    }
     html.night .hero-mascot img { visibility: hidden; }
-    html.night .zzz { display: flex; }
-    @media (prefers-reduced-motion: reduce) { .zzz i { animation: none; } }
+    html.night .zzz { display: block; }
+    @media (prefers-reduced-motion: reduce) {
+      .zzz i { animation: none; opacity: 1; }
+      .zzz i:nth-child(2) { transform: translate(36px, -44px); }
+      .zzz i:nth-child(3) { transform: translate(74px, -90px); }
+    }
   </style>
   <script>
     (function () { var h = new Date().getHours(); if (h >= 21 || h < 5) document.documentElement.classList.add('night'); })();
@@ -573,7 +578,7 @@
         <!-- maskot = tombol on/off, juga bisa ditarik -->
         <button class="hero-mascot" id="mascotBtn" type="button" aria-pressed="false" aria-label="Lihat jadwal mengajar hari ini">
           <img src="mascot.png" alt="" draggable="false" onerror="this.closest('.hero-mascot').style.display='none'" />
-          <span class="zzz" aria-hidden="true"><i>Z</i><i>Z</i><i class="s">z</i><i class="s">z</i><i>Z</i><i class="s">z</i></span>
+          <span class="zzz" aria-hidden="true"><i>Z</i><i>Z</i><i>Z</i></span>
         </button>
       </div>
 
